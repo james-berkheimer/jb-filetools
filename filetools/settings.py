@@ -36,6 +36,7 @@ class AppConfig:
     malware_extensions: set[str]
     downloading_indicators: set[str]
     ignore_keywords: set[str]
+    ignored_folders: set[str]
     name_cleanup_flags: list[str]
     year_min: int
     year_max: int
@@ -72,6 +73,8 @@ class AppConfig:
         }
         self.downloading_indicators = set(keywords.get("downloading", []))
         self.ignore_keywords = set(keywords.get("ignore", []))
+        # Folders in the download directory that filetools never touches, e.g. "youtube"
+        self.ignored_folders = {name.lower() for name in file_processing.get("ignored_folders", [])}
 
         # Metadata Settings
         metadata = self._data.get("metadata", {})

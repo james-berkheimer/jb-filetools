@@ -112,3 +112,23 @@ def test_folder_holding_only_an_extensionless_video_is_not_empty(tmp_path):
     (tmp_path / "Pack/Show S01E06 1080p WEB-DL x265 NTb").write_bytes(MKV_HEADER)
 
     assert _get_empty_dirs(tmp_path) == []
+
+
+def test_ignored_folders_are_not_extracted(tmp_path):
+    # /transmission/youtube holds yt-dlp downloads that filetools must leave alone.
+    make(
+        tmp_path,
+        "youtube/Some_Video_Ep_-_07.mp4",
+        "YouTube/Other_Video.mp4",
+        "Pack.2024/youtube/Nested.mp4",
+        "Pack.2024/Pack.2024.mkv",
+    )
+    assert _get_files_to_extract(tmp_path) == {
+        tmp_path / "Pack.2024/Pack.2024.mkv": tmp_path / "Pack.2024.mkv",
+    }
+
+
+def test_ignored_folders_are_never_deleted_as_empty(tmp_path):
+    make(tmp_path, "youtube/Some_Video.meta", "Wrapper/youtube/notes.txt", "Extracted/info.nfo")
+    (tmp_path / "youtube/empty_subdir").mkdir()
+    assert _get_empty_dirs(tmp_path) == [tmp_path / "Extracted"]

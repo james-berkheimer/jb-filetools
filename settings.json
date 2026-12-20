@@ -52,7 +52,10 @@
         "sample",
         "trailer"
       ]
-    }
+    },
+    "ignored_folders": [
+      "youtube"
+    ]
   },
   "metadata": {
     "year_range": {
