@@ -77,7 +77,7 @@ def delete_malware(working_directory: Path, debug: bool = False) -> list[Path]:
 
     Indexers regularly serve fake episodes whose payload is "Show.S01E01.mkv.exe" or a
     ".zipx" archive. These are never media, so they are removed without asking every
-    time filetools runs. Transmission's in-progress folder is left alone.
+    time filetools runs. Transmission's in-progress folder and ignored folders are left alone.
 
     Args:
         working_directory: The download directory to sweep
@@ -289,7 +289,8 @@ def _get_empty_dirs(working_directory: Path) -> list[Path]:
 
     A folder is kept if anything beneath it, at any depth, is still downloading or is
     a video that isn't a sample or trailer. Season packs ("Show/Season 01/...") are
-    therefore kept until their episodes have been extracted.
+    therefore kept until their episodes have been extracted. A folder that is, or
+    contains, an ignored folder (settings "ignored_folders") is never deleted.
 
     Args:
         working_directory (Path): The root directory to scan for empty directories.
@@ -302,6 +303,8 @@ def _get_empty_dirs(working_directory: Path) -> list[Path]:
         if _should_skip_directory(dir_obj):
             continue
         dir_path = Path(dir_obj.path)
+        if _contains_ignored_folder(dir_path):
+            continue
         if not any(_is_downloading(f) or _is_extractable(f, dir_path) for f in _walk_files(dir_path)):
             dirs_to_delete.append(dir_path)
     return dirs_to_delete
@@ -546,15 +549,29 @@ def _should_skip_directory(dir_obj: DirEntry) -> bool:
         dir_obj (DirEntry): A DirEntry object representing a directory to check.
 
     Returns:
-        bool: True if the directory is Transmission's in-progress folder; False otherwise.
+        bool: True if the directory is Transmission's in-progress folder or an
+        ignored folder; False otherwise.
     """
-    return dir_obj.name == IN_PROGRESS_DIR
+    return dir_obj.name == IN_PROGRESS_DIR or _is_ignored_folder(dir_obj.name)
+
+
+def _is_ignored_folder(name: str) -> bool:
+    """True for a folder filetools never touches, e.g. "youtube" (settings "ignored_folders")."""
+    return name.lower() in CONFIG.ignored_folders
+
+
+def _contains_ignored_folder(directory: Path) -> bool:
+    """True if an ignored folder sits anywhere beneath a directory."""
+    return any(_is_ignored_folder(d) for _, dirs, _ in os.walk(directory) for d in dirs)
 
 
 def _walk_files(directory: Path) -> list[Path]:
-    """Every file beneath a directory, at any depth, in a stable order."""
+    """Every file beneath a directory, at any depth, in a stable order.
+
+    Ignored folders (settings "ignored_folders") are not descended into.
+    """
     files = []
     for root, dirs, names in os.walk(directory):
-        dirs.sort()
+        dirs[:] = sorted(d for d in dirs if not _is_ignored_folder(d))
         files.extend(Path(root, name) for name in sorted(names))
     return files
